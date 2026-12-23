@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>像素体素小人 · 点点我走动</title>
+  <style>
+    /* 首屏内联关键加载样式，0 等待瞬时显示 */
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #e7eef2; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; }
+    #loader {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: radial-gradient(circle at 50% 42%, #f4f7f5 0%, #e4ece7 62%, #d8e3dd 100%);
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    #loader.fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
+    .ld-stage { position: relative; width: 192px; height: 192px; display: flex; align-items: flex-end; justify-content: center; }
+    .ld-shadow {
+      position: absolute; bottom: 16px; width: 88px; height: 12px; border-radius: 50%;
+      background: rgba(45, 58, 52, 0.22);
+      animation: ldShadow 3.4s infinite ease-in-out;
+    }
+    .ld-ground {
+      position: absolute; bottom: 14px; width: 152px; height: 6px; border-radius: 3px;
+      background: #bccdb8;
+    }
+    .ld-sprite {
+      position: relative; width: 144px; height: 168px; margin-bottom: 18px;
+      image-rendering: pixelated; shape-rendering: crispEdges;
+      animation: ldBounce 3.4s infinite ease-in-out;
+    }
+    .ld-sprite svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+    .ld-f1 { animation: ldF1 3.4s infinite steps(1, end); }
+    .ld-f2 { animation: ldF2 3.4s infinite steps(1, end); }
+    .ld-f3 { animation: ldF3 3.4s infinite steps(1, end); }
+    .ld-f4 { animation: ldF4 3.4s infinite steps(1, end); }
+    .ld-f5 { animation: ldF5 3.4s infinite steps(1, end); }
+
+    @keyframes ldF1 { 0% { opacity: 1; } 22% { opacity: 0; } 100% { opacity: 0; } }
+    @keyframes ldF2 { 0% { opacity: 0; } 22% { opacity: 1; } 36% { opacity: 0; } 100% { opacity: 0; } }
+    @keyframes ldF3 { 0% { opacity: 0; } 36% { opacity: 1; } 56% { opacity: 0; } 100% { opacity: 0; } }
+    @keyframes ldF4 { 0% { opacity: 0; } 56% { opacity: 1; } 74% { opacity: 0; } 100% { opacity: 0; } }
+    @keyframes ldF5 { 0% { opacity: 0; } 74% { opacity: 1; } 100% { opacity: 1; } }
+
+    @keyframes ldBounce {
+      0%, 10% { transform: translateY(0); }
+      15% { transform: translateY(2px); }
+      22% { transform: translateY(0); }
+      29% { transform: translateY(5px) scale(1.04, 0.95); }
+      36% { transform: translateY(-4px); }
+      46% { transform: translateY(-34px) scale(0.96, 1.05); }
+      56% { transform: translateY(3px) scale(1.05, 0.94); }
+      64% { transform: translateY(0) scale(1, 1); }
+      74% { transform: translateY(4px); }
+      84%, 100% { transform: translateY(0); }
+    }
+    @keyframes ldShadow {
+      0%, 22% { transform: scaleX(1.05); opacity: 0.28; }
+      32% { transform: scaleX(1.12); opacity: 0.30; }
+      46% { transform: scaleX(0.58); opacity: 0.14; }
+      58% { transform: scaleX(1.15); opacity: 0.30; }
+      74%, 100% { transform: scaleX(1.05); opacity: 0.28; }
+    }
+
+    .ld-caption { font-size: 13.5px; font-weight: 700; color: #2e4563; letter-spacing: 0.5px; }
+    .ld-bar-wrap { width: 156px; height: 6px; border-radius: 99px; background: rgba(46, 69, 99, 0.14); overflow: hidden; }
+    .ld-bar {
+      width: 42%; height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, #9e4038, #c2ab40, #2e4563);
+      animation: ldBarMove 1.4s infinite ease-in-out;
+    }
+    @keyframes ldBarMove { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+  </style>
+  <meta name="description" content="戴红冷帽、穿牛仔外套与灯笼裤的 Q 版体素小人，含像素加载动画、互动音效、背景音乐、点击移动/双击奔跑与 GIF 导出。" />
+  <meta property="og:title" content="像素体素小人 · 点点我走动" />
+  <meta property="og:description" content="点击或点触草地任意位置移动，点击小人打招呼。" />
+  <link rel="stylesheet" href="./style.css" />
+  <script>
+    (function () {
+      function showBootErr(msg) {
+        var cap = document.getElementById('ld-caption');
+        if (cap) cap.textContent = msg;
+      }
+      window.addEventListener('error', function (e) {
+        if (document.getElementById('loader') && e && e.message) {
+          showBootErr('加载出错：' + e.message);
+        }
+      });
+      setTimeout(function () {
+        if (document.getElementById('loader') && !window.__CHIBI_READY__) {
+          showBootErr('仍在初始化 3D 场景，若长时间未进入请用系统浏览器打开');
+        }
+      }, 9000);
+    })();
+  </script>
+</head>
+<body>
+  <!-- 首屏像素小人加载动画：坐着 → 起身 → 蹦一下 → 累了喘气 → 又坐下循环 -->
+  <div id="loader" role="status" aria-live="polite">
+    <div class="ld-stage">
+      <div class="ld-ground"></div>
+      <div class="ld-shadow"></div>
+      <div class="ld-sprite">
+        <!-- Frame 1: 坐着休息 -->
+        <svg class="ld-f1" viewBox="0 0 24 28" shape-rendering="crispEdges">
+          <rect x="8" y="3" width="8" height="2" fill="#B24E45"/>
+          <rect x="7" y="5" width="10" height="4" fill="#9E4038"/>
+          <rect x="6" y="7" width="12" height="2" fill="#85332C"/>
+          <rect x="17" y="6" width="2" height="2" fill="#9E4038"/>
+          <rect x="6" y="9" width="12" height="7" fill="#241F1F"/>
+          <rect x="7" y="10" width="10" height="5" fill="#EDCCB0"/>
+          <rect x="7" y="9" width="10" height="2" fill="#241F1F"/>
+          <rect x="9" y="12" width="1" height="2" fill="#241F1F"/>
+          <rect x="14" y="12" width="1" height="2" fill="#241F1F"/>
+          <rect x="8" y="14" width="2" height="1" fill="#E8A69B"/>
+          <rect x="14" y="14" width="2" height="1" fill="#E8A69B"/>
+          <rect x="11" y="14" width="2" height="1" fill="#C46A62"/>
+          <rect x="7" y="16" width="10" height="6" fill="#2E4563"/>
+          <rect x="6" y="17" width="2" height="4" fill="#2E4563"/>
+          <rect x="16" y="17" width="2" height="4" fill="#2E4563"/>
+          <rect x="6" y="21" width="2" height="1" fill="#EDCCB0"/>
+          <rect x="16" y="21" width="2" height="1" fill="#EDCCB0"/>
+          <rect x="14" y="16" width="1" height="1" fill="#C2AB40"/>
+          <rect x="13" y="17" width="1" height="1" fill="#C2AB40"/>
+          <rect x="12" y="18" width="1" height="1" fill="#C2AB40"/>
+          <rect x="10" y="19" width="2" height="1" fill="#C2AB40"/>
+          <rect x="8" y="20" width="2" height="2" fill="#704226"/>
+          <rect x="5" y="22" width="14" height="4" fill="#45474A"/>
+          <rect x="6" y="21" width="12" height="1" fill="#383A3D"/>
+          <rect x="7" y="25" width="3" height="2" fill="#E8E5D6"/>
+          <rect x="14" y="25" width="3" height="2" fill="#E8E5D6"/>
+          <rect x="6" y="25" width="4" height="3" fill="#1E1E21"/>
+          <rect x="14" y="25" width="4" height="3" fill="#1E1E21"/>
+        </svg>
+
+        <!-- Frame 2: 起身蓄力 -->
+        <svg class="ld-f2" viewBox="0 0 24 28" shape-rendering="crispEdges">
+          <rect x="8" y="2" width="8" height="2" fill="#B24E45"/>
+          <rect x="7" y="4" width="10" height="4" fill="#9E4038"/>
+          <rect x="6" y="6" width="12" height="2" fill="#85332C"/>
+          <rect x="17" y="5" width="2" height="2" fill="#9E4038"/>
+          <rect x="6" y="8" width="12" height="7" fill="#241F1F"/>
+          <rect x="7" y="9" width="10" height="5" fill="#EDCCB0"/>
+          <rect x="7" y="8" width="10" height="2" fill="#241F1F"/>
+          <rect x="9" y="11" width="1" height="2" fill="#241F1F"/>
+          <rect x="14" y="11" width="1" height="2" fill="#241F1F"/>
+          <rect x="8" y="13" width="2" height="1" fill="#E8A69B"/>
+          <rect x="14" y="13" width="2" height="1" fill="#E8A69B"/>
+          <rect x="11" y="13" width="2" height="1" fill="#C46A62"/>
+          <rect x="7" y="15" width="10" height="6" fill="#2E4563"/>
+          <rect x="5" y="16" width="2" height="4" fill="#2E4563"/>
+          <rect x="17" y="16" width="2" height="4" fill="#2E4563"/>
+          <rect x="4" y="20" width="2" height="1" fill="#EDCCB0"/>
+          <rect x="18" y="20" width="2" height="1" fill="#EDCCB0"/>
+          <rect x="14" y="15" width="1" height="1" fill="#C2AB40"/>
+          <rect x="13" y="16" width="1" height="1" fill="#C2AB40"/>
+          <rect x="12" y="17" width="1" height="1" fill="#C2AB40"/>
+          <rect x="10" y="18" width="2" height="1" fill="#C2AB40"/>
+          <rect x="7" y="19" width="2" height="2" fill="#704226"/>
+          <rect x="6" y="21" width="12" height="1" fill="#383A3D"/>
+          <rect x="6" y="22" width="5" height="4" fill="#45474A"/>
+          <rect x="13" y="22" width="5" height="4" fill="#45474A"/>
+          <rect x="8" y="25" width="2" height="1" fill="#E8E5D6"/>
+          <rect x="14" y="25" width="2" height="1" fill="#E8E5D6"/>
+          <rect x="7" y="26" width="4" height="2" fill="#1E1E21"/>
+          <rect x="13" y="26" width="4" height="2" fill="#1E1E21"/>
+        </svg>
+
+        <!-- Frame 3: 开心蹦一下！ -->
+        <svg class="ld-f3" viewBox="0 0 24 28" shape-rendering="crispEdges">
+          <rect x="2" y="5" width="2" height="1" fill="#E8C94F"/>
+          <rect x="3" y="4" width="1" height="3" fill="#E8C94F"/>
+          <rect x="20" y="3" width="2" height="1" fill="#E8C94F"/>
+          <rect x="21" y="2" width="1" height="3" fill="#E8C94F"/>
+          <rect x="8" y="1" width="8" height="2" fill="#B24E45"/>
+          <rect x="7" y="3" width="10" height="4" fill="#9E4038"/>
+          <rect x="6" y="5" width="12" height="2" fill="#85332C"/>
+          <rect x="17" y="4" width="2" height="2" fill="#9E4038"/>
+          <rect x="6" y="7" width="12" height="7" fill="#241F1F"/>
+          <rect x="7" y="8" width="10" height="5" fill="#EDCCB0"/>
+          <rect x="7" y="7" width="10" height="2" fill="#241F1F"/>
+          <rect x="8" y="10" width="2" height="1" fill="#241F1F"/>
+          <rect x="14" y="10" width="2" height="1" fill="#241F1F"/>
+          <rect x="8" y="11" width="2" height="1" fill="#E8A69B"/>
+          <rect x="14" y="11" width="2" height="1" fill="#E8A69B"/>
+          <rect x="11" y="12" width="2" height="1" fill="#C46A62"/>
+          <rect x="4" y="9" width="2" height="2" fill="#EDCCB0"/>
+          <rect x="18" y="9" width="2" height="2" fill="#EDCCB0"/>
+          <rect x="4" y="11" width="3" height="4" fill="#2E4563"/>
+          <rect x="17" y="11" width="3" height="4" fill="#2E4563"/>
+          <rect x="7" y="14" width="10" height="6" fill="#2E4563"/>
+          <rect x="14" y="14" width="1" height="1" fill="#C2AB40"/>
+          <rect x="13" y="15" width="1" height="1" fill="#C2AB40"/>
+          <rect x="11" y="16" width="2" height="1" fill="#C2AB40"/>
+          <rect x="9" y="17" width="2" height="1" fill="#C2AB40"/>
+          <rect x="6" y="18" width="2" height="3" fill="#704226"/>
+          <rect x="6" y="20" width="12" height="1" fill="#383A3D"/>
+          <rect x="5" y="21" width="5" height="4" fill="#45474A"/>
+          <rect x="14" y="21" width="5" height="4" fill="#45474A"/>
+          <rect x="5" y="25" width="3" height="2" fill="#1E1E21"/>
+          <rect x="16" y="25" width="3" height="2" fill="#1E1E21"/>
+        </svg>
+
+        <!-- Frame 4: 落地累了喘口气 (汗珠) -->
+        <svg class="ld-f4" viewBox="0 0 24 28" shape-rendering="crispEdges">
+          <rect x="19" y="8" width="1" height="1" fill="#88C8F0"/>
+          <rect x="18" y="9" width="2" height="2" fill="#5BA8E0"/>
+          <rect x="8" y="3" width="8" height="2" fill="#B24E45"/>
+          <rect x="7" y="5" width="10" height="4" fill="#9E4038"/>
+          <rect x="6" y="7" width="12" height="2" fill="#85332C"/>
+          <rect x="17" y="7" width="2" height="2" fill="#9E4038"/>
+          <rect x="6" y="9" width="12" height="7" fill="#241F1F"/>
+          <rect x="7" y="10" width="10" height="5" fill="#EDCCB0"/>
+          <rect x="7" y="9" width="10" height="2" fill="#241F1F"/>
+          <rect x="8" y="12" width="2" height="1" fill="#241F1F"/>
+          <rect x="14" y="12" width="2" height="1" fill="#241F1F"/>
+          <rect x="11" y="14" width="2" height="1" fill="#D98A82"/>
+          <rect x="7" y="16" width="10" height="5" fill="#2E4563"/>
+          <rect x="5" y="17" width="2" height="5" fill="#2E4563"/>
+          <rect x="17" y="17" width="2" height="5" fill="#2E4563"/>
+          <rect x="5" y="22" width="2" height="1" fill="#EDCCB0"/>
+          <rect x="17" y="22" width="2" height="1" fill="#EDCCB0"/>
+          <rect x="14" y="16" width="1" height="1" fill="#C2AB40"/>
+          <rect x="12" y="17" width="2" height="1" fill="#C2AB40"/>
+          <rect x="10" y="18" width="2" height="1" fill="#C2AB40"/>
+          <rect x="7" y="19" width="2" height="2" fill="#704226"/>
+          <rect x="6" y="21" width="12" height="1" fill="#383A3D"/>
+          <rect x="6" y="22" width="5" height="4" fill="#45474A"/>
+          <rect x="13" y="22" width="5" height="4" fill="#45474A"/>
+          <rect x="7" y="26" width="4" height="2" fill="#1E1E21"/>
+          <rect x="13" y="26" width="4" height="2" fill="#1E1E21"/>
+        </svg>
+
+        <!-- Frame 5: 又坐下来歇会儿 -->
+        <svg class="ld-f5" viewBox="0 0 24 28" shape-rendering="crispEdges">
+          <rect x="19" y="11" width="2" height="1" fill="#8898a8"/>
+          <rect x="21" y="9" width="1" height="1" fill="#a4b4c2"/>
+          <rect x="8" y="4" width="8" height="2" fill="#B24E45"/>
+          <rect x="7" y="6" width="10" height="4" fill="#9E4038"/>
+          <rect x="6" y="8" width="12" height="2" fill="#85332C"/>
+          <rect x="17" y="8" width="2" height="2" fill="#9E4038"/>
+          <rect x="6" y="10" width="12" height="6" fill="#241F1F"/>
+          <rect x="7" y="11" width="10" height="5" fill="#EDCCB0"/>
+          <rect x="7" y="10" width="10" height="2" fill="#241F1F"/>
+          <rect x="8" y="13" width="2" height="1" fill="#241F1F"/>
+          <rect x="14" y="13" width="2" height="1" fill="#241F1F"/>
+          <rect x="8" y="14" width="2" height="1" fill="#E8A69B"/>
+          <rect x="14" y="14" width="2" height="1" fill="#E8A69B"/>
+          <rect x="11" y="15" width="2" height="1" fill="#C46A62"/>
+          <rect x="7" y="16" width="10" height="6" fill="#2E4563"/>
+          <rect x="6" y="17" width="2" height="4" fill="#2E4563"/>
+          <rect x="16" y="17" width="2" height="4" fill="#2E4563"/>
+          <rect x="6" y="21" width="2" height="1" fill="#EDCCB0"/>
+          <rect x="16" y="21" width="2" height="1" fill="#EDCCB0"/>
+          <rect x="14" y="16" width="1" height="1" fill="#C2AB40"/>
+          <rect x="12" y="17" width="2" height="1" fill="#C2AB40"/>
+          <rect x="10" y="19" width="2" height="1" fill="#C2AB40"/>
+          <rect x="8" y="20" width="2" height="2" fill="#704226"/>
+          <rect x="5" y="22" width="14" height="4" fill="#45474A"/>
+          <rect x="6" y="21" width="12" height="1" fill="#383A3D"/>
+          <rect x="7" y="25" width="3" height="2" fill="#E8E5D6"/>
+          <rect x="14" y="25" width="3" height="2" fill="#E8E5D6"/>
+          <rect x="6" y="25" width="4" height="3" fill="#1E1E21"/>
+          <rect x="14" y="25" width="4" height="3" fill="#1E1E21"/>
+        </svg>
+      </div>
+    </div>
+    <div class="ld-caption" id="ld-caption">小人正在热身加载中...</div>
+    <div class="ld-bar-wrap"><div class="ld-bar"></div></div>
+  </div>
+
+  <div id="viewport"></div>
+
+  <!-- 极简顶部状态：仅保留状态提示 + 与环境融合的音乐与导出按钮 -->
+  <audio id="bgm" src="./bgm.m4a" loop preload="auto"></audio>
+  <div class="hud-top">
+    <div class="status-pill glass">
+      <span class="dot" id="state-dot"></span>
+      <span id="state-label">加载中...</span>
+    </div>
+    <button id="btn-bgm" class="export-trigger bgm-btn glass" title="播放/静音背景音乐：The Clockwork Orchard" aria-label="背景音乐开关">
+      <svg class="px-icon note-icon" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="4" y="2" width="6" height="2" fill="currentColor"/>
+        <rect x="4" y="4" width="1" height="5" fill="currentColor"/>
+        <rect x="9" y="4" width="1" height="4" fill="currentColor"/>
+        <rect x="2" y="8" width="3" height="2" fill="currentColor"/>
+        <rect x="7" y="7" width="3" height="2" fill="currentColor"/>
+      </svg>
+      <span id="bgm-label">音乐</span>
+    </button>
+    <button id="btn-sfx" class="export-trigger sfx-btn active glass" title="开启/静音互动音效" aria-label="互动音效开关">
+      <svg class="px-icon sfx-icon" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="1" y="4" width="2" height="4" fill="currentColor"/>
+        <rect x="3" y="3" width="2" height="6" fill="currentColor"/>
+        <rect x="5" y="2" width="2" height="8" fill="currentColor"/>
+        <rect x="8" y="4" width="1" height="4" fill="currentColor"/>
+        <rect x="10" y="3" width="1" height="6" fill="currentColor"/>
+      </svg>
+      <span id="sfx-label">音效</span>
+    </button>
+    <button id="btn-export-open" class="export-trigger glass" title="导出动画 GIF">
+      <svg class="px-icon" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="5" y="1" width="2" height="6" fill="currentColor"/>
+        <rect x="3" y="5" width="2" height="2" fill="currentColor"/>
+        <rect x="7" y="5" width="2" height="2" fill="currentColor"/>
+        <rect x="5" y="7" width="2" height="1" fill="currentColor"/>
+        <rect x="1" y="9" width="10" height="2" fill="currentColor"/>
+      </svg>
+      <span>导出 GIF</span>
+    </button>
+  </div>
+
+  <!-- 极简底部动作快捷栏 -->
+  <div class="hud-bottom">
+    <div class="action-bar glass">
+      <button class="act-btn active" data-act="idle">待机</button>
+      <button class="act-btn" data-act="wave">挥手</button>
+      <button class="act-btn" data-act="jump">跳跃</button>
+      <button class="act-btn" data-act="spin">转圈</button>
+    </div>
+    <div class="tip-text">点击或点触地面任意位置移动 · 点小人打招呼</div>
+  </div>
+
+  <!-- 轻量 GIF 动画导出浮层 -->
+  <div id="export-panel" class="export-panel glass hidden">
+    <div class="export-head">
+      <strong>导出像素动作 GIF</strong>
+      <button id="btn-export-close" class="close-btn">✕</button>
+    </div>
+    <div class="export-row">
+      <select id="exp-anim" class="select-input">
+        <option value="idle">待机 Idle</option>
+        <option value="walk" selected>走路 Walk</option>
+        <option value="run">奔跑 Run</option>
+        <option value="wave">挥手 Wave</option>
+        <option value="jump">跳跃 Jump</option>
+        <option value="spin">转圈 Spin</option>
+        <option value="load">加载动作 (坐→蹦→累)</option>
+      </select>
+      <select id="exp-dir" class="select-input">
+        <option value="0" selected>正面 (0°)</option>
+        <option value="90">右侧 (90°)</option>
+        <option value="180">背面 (180°)</option>
+        <option value="-90">左侧 (270°)</option>
+      </select>
+      <select id="exp-size" class="select-input">
+        <option value="96">96px</option>
+        <option value="128" selected>128px</option>
+        <option value="160">160px</option>
+      </select>
+    </div>
+    <label class="chk-line">
+      <input id="exp-transparent" type="checkbox" checked />
+      <span>透明背景（适合聊天表情包 / 游戏素材）</span>
+    </label>
+    <button id="btn-do-export" class="pill-btn sage full">生成并下载 GIF</button>
+    <div id="exp-preview" class="exp-preview hidden">
+      <img id="exp-img" alt="GIF 动图预览" />
+      <span id="exp-meta"></span>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./bundle.min.js" defer></script>
+</body>
+</html>
