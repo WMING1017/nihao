@@ -18,7 +18,7 @@
     .ld-shadow {
       position: absolute; bottom: 16px; width: 88px; height: 12px; border-radius: 50%;
       background: rgba(45, 58, 52, 0.22);
-      animation: ldShadow 3.4s infinite ease-in-out;
+      animation: ldShadow 2s infinite ease-in-out;
     }
     .ld-ground {
       position: absolute; bottom: 14px; width: 152px; height: 6px; border-radius: 3px;
@@ -27,14 +27,14 @@
     .ld-sprite {
       position: relative; width: 144px; height: 168px; margin-bottom: 18px;
       image-rendering: pixelated; shape-rendering: crispEdges;
-      animation: ldBounce 3.4s infinite ease-in-out;
+      animation: ldBounce 2s infinite ease-in-out;
     }
     .ld-sprite svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-    .ld-f1 { animation: ldF1 3.4s infinite steps(1, end); }
-    .ld-f2 { animation: ldF2 3.4s infinite steps(1, end); }
-    .ld-f3 { animation: ldF3 3.4s infinite steps(1, end); }
-    .ld-f4 { animation: ldF4 3.4s infinite steps(1, end); }
-    .ld-f5 { animation: ldF5 3.4s infinite steps(1, end); }
+    .ld-f1 { animation: ldF1 2s infinite steps(1, end); }
+    .ld-f2 { animation: ldF2 2s infinite steps(1, end); }
+    .ld-f3 { animation: ldF3 2s infinite steps(1, end); }
+    .ld-f4 { animation: ldF4 2s infinite steps(1, end); }
+    .ld-f5 { animation: ldF5 2s infinite steps(1, end); }
 
     @keyframes ldF1 { 0% { opacity: 1; } 22% { opacity: 0; } 100% { opacity: 0; } }
     @keyframes ldF2 { 0% { opacity: 0; } 22% { opacity: 1; } 36% { opacity: 0; } 100% { opacity: 0; } }
@@ -65,15 +65,15 @@
     .ld-caption { font-size: 13.5px; font-weight: 700; color: #2e4563; letter-spacing: 0.5px; }
     .ld-bar-wrap { width: 156px; height: 6px; border-radius: 99px; background: rgba(46, 69, 99, 0.14); overflow: hidden; }
     .ld-bar {
-      width: 42%; height: 100%; border-radius: 99px;
+      width: 0%; height: 100%; border-radius: 99px;
       background: linear-gradient(90deg, #9e4038, #c2ab40, #2e4563);
-      animation: ldBarMove 1.4s infinite ease-in-out;
+      animation: ldBarFill 2s linear forwards;
     }
-    @keyframes ldBarMove { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+    @keyframes ldBarFill { 0% { width: 0%; } 100% { width: 100%; } }
   </style>
-  <meta name="description" content="戴红冷帽、穿牛仔外套与灯笼裤的 Q 版体素小人，含像素加载动画、互动音效、背景音乐、点击移动/双击奔跑与 GIF 导出。" />
+    <meta name="description" content="戴红冷帽、穿牛仔外套与灯笼裤的 Q 版体素小人，含 2s 像素加载动画、互动音效、背景音乐、点击移动/双击奔跑、滑屏换视角与 GIF 导出。" />
   <meta property="og:title" content="像素体素小人 · 点点我走动" />
-  <meta property="og:description" content="点击或点触草地任意位置移动，点击小人打招呼。" />
+  <meta property="og:description" content="点击或点触草地任意位置移动，双击奔跑，滑动换视角，双指缩放。" />
   <link rel="stylesheet" href="./style.css" />
   <script>
     (function () {
@@ -272,7 +272,25 @@
   <div id="viewport"></div>
 
   <!-- 极简顶部状态：仅保留状态提示 + 与环境融合的音乐与导出按钮 -->
-  <audio id="bgm" src="./bgm.m4a" loop preload="auto"></audio>
+  <audio id="bgm" src="./bgm.m4a" autoplay loop preload="auto"></audio>
+  <script>
+    // 从首屏加载的第一毫秒开始计时（固定至少播放 2s）并立即尝试播放背景音乐
+    window.__LOADER_START_TS__ = performance.now();
+    (function () {
+      const a = document.getElementById('bgm');
+      if (!a) return;
+      a.volume = 0.55;
+      a.loop = true;
+      const startNow = () => {
+        if (window.__BGM_USER_MUTED__ || !a.paused) return;
+        a.play().catch(() => {});
+      };
+      startNow();
+      ['pointerdown', 'touchstart', 'click'].forEach((ev) => {
+        window.addEventListener(ev, startNow, { passive: true, once: true });
+      });
+    })();
+  </script>
   <div class="hud-top">
     <div class="status-pill glass">
       <span class="dot" id="state-dot"></span>
@@ -318,7 +336,7 @@
       <button class="act-btn" data-act="jump">跳跃</button>
       <button class="act-btn" data-act="spin">转圈</button>
     </div>
-    <div class="tip-text">点击或点触地面任意位置移动 · 点小人打招呼</div>
+    <div class="tip-text">点地面移动 · 双击奔跑 · 滑动换视角 · 双指缩放</div>
   </div>
 
   <!-- 轻量 GIF 动画导出浮层 -->
